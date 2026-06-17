@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vancomycin PK Workbench</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    color: #1a1a1a;
+    background: #f5f5f3;
+    min-height: 100vh;
+  }
+  .app-shell {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px 16px 60px;
+  }
+  h1 { font-size: 22px; font-weight: 600; margin-bottom: 4px; color: #111; }
+  .subtitle { font-size: 13px; color: #666; margin-bottom: 24px; }
+
+  /* Tabs */
+  .tabs { display: flex; border-bottom: 1px solid #ddd; margin-bottom: 20px; }
+  .tab {
+    padding: 9px 22px; cursor: pointer; font-size: 13px;
+    border: none; border-bottom: 2px solid transparent;
+    color: #666; background: none; font-family: inherit;
+    transition: color 0.15s;
+  }
+  .tab:hover { color: #111; }
+  .tab.active { color: #111; border-bottom: 2px solid #111; font-weight: 500; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Cards */
+  .card {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 600; color: #888;
+    text-transform: uppercase; letter-spacing: 0.06em;
+    margin-bottom: 12px;
+  }
+
+  /* Grids */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .grid4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; }
+
+  /* Fields */
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  label { font-size: 12px; color: #666; }
+  input, select {
+    font-size: 13px; padding: 7px 9px;
+    border: 1px solid #ccc; border-radius: 8px;
+    background: #fff; color: #111; width: 100%;
+    font-family: inherit;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  input[type=datetime-local] { font-size: 12px; }
+  input:focus, select:focus {
+    outline: none; border-color: #185FA5;
+    box-shadow: 0 0 0 3px rgba(24,95,165,0.12);
+  }
+
+  /* Buttons */
+  .btn {
+    padding: 8px 18px; border: 1px solid #ccc;
+    border-radius: 8px; cursor: pointer; font-size: 13px;
+    background: #fff; color: #111; font-family: inherit;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn:hover { background: #f0f0f0; }
+  .btn-primary { background: #185FA5; color: #fff; border-color: #185FA5; }
+  .btn-primary:hover { background: #0C447C; border-color: #0C447C; }
+  .btn-teal { background: #0F6E56; color: #fff; border-color: #0F6E56; }
+  .btn-teal:hover { background: #085041; }
+  .btn-sm { padding: 4px 11px; font-size: 12px; }
+  .btn-danger { background: #A32D2D; color: #fff; border-color: #A32D2D; }
+  .btn-danger:hover { background: #791F1F; }
+
+  /* Metrics */
+  .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .metric { background: #f5f5f3; border-radius: 8px; padding: 11px 13px; }
+  .metric-label { font-size: 11px; color: #888; margin-bottom: 4px; }
+  .metric-value { font-size: 22px; font-weight: 600; color: #111; }
+
+  /* Status */
+  .status { font-size: 12px; padding: 6px 11px; border-radius: 8px; }
+  .status.info { background: #e6f1fb; color: #185FA5; }
+  .status.success { background: #eaf3de; color: #3B6D11; }
+  .status.error { background: #fcebeb; color: #A32D2D; }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 7px 9px; background: #f5f5f3; color: #666; font-weight: 500; font-size: 12px; }
+  td { padding: 7px 9px; border-bottom: 1px solid #f0f0f0; }
+
+  /* Dose / obs rows */
+  .dose-row {
+    display: grid;
+    grid-template-columns: 1.8fr 0.9fr 0.7fr 0.6fr 28px;
+    gap: 8px; align-items: end; margin-bottom: 8px;
+  }
+  .obs-row {
+    display: grid;
+    grid-template-columns: 1.8fr 1fr 28px;
+    gap: 8px; align-items: end; margin-bottom: 8px;
+  }
+  .t-offset { font-size: 11px; color: #185FA5; margin-top: 3px; min-height: 16px; }
+
+  /* Ref box */
+  .ref-box {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; background: #fff;
+    border: 1px solid #e0e0e0; border-radius: 10px;
+    margin-bottom: 14px; flex-wrap: wrap;
+  }
+  .ref-box label { font-size: 12px; color: #555; white-space: nowrap; }
+  .ref-box input { width: 210px; }
+  .ref-badge { font-size: 11px; padding: 3px 9px; border-radius: 7px; background: #e6f1fb; color: #185FA5; }
+
+  /* CG */
+  .cg-result-box {
+    display: flex; align-items: center; gap: 18px;
+    padding: 13px 16px; background: #f5f5f3;
+    border-radius: 10px; margin-top: 12px; flex-wrap: wrap;
+  }
+  .cg-val { font-size: 28px; font-weight: 700; color: #185FA5; }
+  .cg-label { font-size: 12px; color: #666; }
+  .cg-badge { font-size: 12px; padding: 3px 11px; border-radius: 8px; font-weight: 500; }
+  .cg-formula { font-size: 11px; color: #aaa; margin-top: 8px; font-style: italic; }
+  .cg-warn { font-size: 12px; padding: 6px 11px; border-radius: 8px; background: #faeeda; color: #854F0B; margin-top: 8px; }
+  .divider { height: 1px; background: #eee; margin: 14px 0; }
+
+  /* Progress bars */
+  .target-bar { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+  .target-label { font-size: 12px; width: 95px; color: #666; }
+  .progress-outer { flex: 1; height: 10px; background: #eee; border-radius: 5px; overflow: hidden; }
+  .progress-inner { height: 100%; border-radius: 5px; transition: width 0.5s; }
+
+  /* Sim row */
+  .row { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 8px; }
+  .row .field { flex: 1; }
+
+  canvas { width: 100% !important; }
+
+  /* Column headers for dose/obs tables */
+  .col-header { font-size: 11px; color: #aaa; }
+
+  @media (max-width: 600px) {
+    .metric-grid { grid-template-columns: 1fr 1fr; }
+    .grid4 { grid-template-columns: 1fr 1fr; }
+    .dose-row { grid-template-columns: 1fr 1fr; }
+    .obs-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <h1>Vancomycin PK Workbench</h1>
+  <p class="subtitle">2-compartment population PK &nbsp;·&nbsp; Bayesian MAP estimation &nbsp;·&nbsp; Multi-dose simulation</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('cg')">CrCl (Cockcroft-Gault)</button>
+    <button class="tab" onclick="switchTab('bayes')">Bayesian Estimation</button>
+    <button class="tab" onclick="switchTab('sim')">PK Simulation</button>
+  </div>
+
+  <!-- ===================== CG PANEL ===================== -->
+  <div id="panel-cg" class="panel active">
+    <div class="card">
+      <div class="card-title">Patient demographics</div>
+      <div class="grid4">
+        <div class="field"><label>Age (years)</label><input type="number" id="cg-age" value="55" min="18" max="120" oninput="calcCG()"></div>
+        <div class="field"><label>Sex</label>
+          <select id="cg-sex" onchange="calcCG()">
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+        </div>
+        <div class="field"><label>Serum creatinine</label><input type="number" id="cg-scr" value="1.0" step="0.1" min="0.1" oninput="calcCG()"></div>
+        <div class="field"><label>SCr units</label>
+          <select id="cg-scr-unit" onchange="calcCG()">
+            <option value="mgdl">mg/dL</option>
+            <option value="umol">µmol/L</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid3" style="margin-top:10px">
+        <div class="field"><label>Actual body weight (kg)</label><input type="number" id="cg-abw" value="92" step="0.5" min="20" oninput="calcCG()"></div>
+        <div class="field"><label>Height (cm)</label><input type="number" id="cg-ht" value="175" step="1" min="100" oninput="calcCG()"></div>
+        <div class="field"><label>Weight to use</label>
+          <select id="cg-wt-mode" onchange="calcCG()">
+            <option value="auto">Auto (ABW / IBW / AdjBW)</option>
+            <option value="abw">Always ABW</option>
+            <option value="ibw">Always IBW</option>
+            <option value="adj">Always AdjBW</option>
+          </select>
+        </div>
+      </div>
+      <div id="cg-result-area"></div>
+      <div class="divider"></div>
+      <button class="btn btn-teal" onclick="sendCGtoBayes()">Use this CrCl in Bayesian Estimation →</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Cockcroft-Gault formula</div>
+      <p style="font-size:13px;color:#555;line-height:1.8">
+        <strong>CrCl = [(140 − Age) × Weight] / (72 × SCr)</strong> × 0.85 if female<br>
+        IBW<sub>male</sub> = 50 + 2.3 × (height in inches − 60)<br>
+        IBW<sub>female</sub> = 45.5 + 2.3 × (height in inches − 60)<br>
+        AdjBW = IBW + 0.4 × (ABW − IBW) — used when ABW &gt; 130% IBW
+      </p>
+    </div>
+  </div>
+
+  <!-- ===================== BAYES PANEL ===================== -->
+  <div id="panel-bayes" class="panel">
+
+    <div class="ref-box">
+      <label>Reference date/time (t = 0)</label>
+      <input type="datetime-local" id="ref-dt" oninput="refreshOffsets()">
+      <span class="ref-badge" id="ref-badge">Set a reference time</span>
+      <button class="btn btn-sm" onclick="setRefNow()">Use now</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Patient covariates</div>
+      <div class="grid3">
+        <div class="field"><label>Body weight (kg)</label><input type="number" id="b-bw" value="92" min="30" max="250"></div>
+        <div class="field"><label>CrCl (mL/min)</label><input type="number" id="b-crcl" value="160" min="5" max="300" step="0.1"></div>
+        <div class="field"><label>Dialysis</label>
+          <select id="b-dial">
+            <option value="0">No</option>
+            <option value="1">Yes</option>
+          </select>
+        </div>
+      </div>
+      <p style="font-size:11px;color:#aaa;margin-top:8px">Use the CrCl tab to calculate and auto-fill CrCl and weight.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Dose history</div>
+      <div style="display:grid;grid-template-columns:1.8fr 0.9fr 0.7fr 0.6fr 28px;gap:8px;margin-bottom:6px">
+        <span class="col-header">Date &amp; time of infusion start</span>
+        <span class="col-header">Dose (mg)</span>
+        <span class="col-header">Duration (h)</span>
+        <span class="col-header">Rate</span>
+        <span></span>
+      </div>
+      <div id="dose-rows"></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn btn-sm" onclick="addDose()">+ Add dose</button>
+        <button class="btn btn-sm" onclick="addDoseBlock()">+ Add repeating doses</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Observed concentrations (TDM levels)</div>
+      <div style="display:grid;grid-template-columns:1.8fr 1fr 28px;gap:8px;margin-bottom:6px">
+        <span class="col-header">Date &amp; time of sample</span>
+        <span class="col-header">Concentration (mg/L)</span>
+        <span></span>
+      </div>
+      <div id="obs-rows"></div>
+      <button class="btn btn-sm" style="margin-top:10px" onclick="addObs()">+ Add level</button>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="runBayes()">Run MAP estimation</button>
+      <button class="btn" onclick="clearAllBayes()">Clear all</button>
+      <span id="bayes-status"></span>
+    </div>
+
+    <div id="bayes-results" style="display:none">
+      <div class="metric-grid">
+        <div class="metric"><div class="metric-label">CL (L/h)</div><div class="metric-value" id="res-cl">—</div></div>
+        <div class="metric"><div class="metric-label">Vc (L)</div><div class="metric-value" id="res-vc">—</div></div>
+        <div class="metric"><div class="metric-label">Vp (L)</div><div class="metric-value" id="res-v2">—</div></div>
+        <div class="metric"><div class="metric-label">Terminal t½ (h)</div><div class="metric-value" id="res-hl">—</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Fitted vs observed</div>
+        <canvas id="bayes-chart" height="200"></canvas>
+      </div>
+      <div class="card" style="margin-top:0">
+        <div class="card-title">Individual predictions</div>
+        <table>
+          <thead><tr><th>Time (h from t₀)</th><th>Observed (mg/L)</th><th>Predicted (mg/L)</th><th>Residual</th></tr></thead>
+          <tbody id="pred-table"></tbody>
+        </table>
+      </div>
+      <button class="btn btn-primary" onclick="sendToSim()" style="margin-top:4px">Send to simulation →</button>
+    </div>
+  </div>
+
+  <!-- ===================== SIM PANEL ===================== -->
+  <div id="panel-sim" class="panel">
+    <div class="card">
+      <div class="card-title">PK parameters</div>
+      <div class="grid3">
+        <div class="field"><label>CL (L/h)</label><input type="number" id="s-cl" value="4.5" step="0.01"></div>
+        <div class="field"><label>Vc (L)</label><input type="number" id="s-vc" value="58.4" step="0.1"></div>
+        <div class="field"><label>Vp (L)</label><input type="number" id="s-v2" value="38.4" step="0.1"></div>
+        <div class="field"><label>Q (L/h)</label><input type="number" id="s-q" value="6.5" step="0.1"></div>
+        <div class="field"><label>Simulation duration (h)</label><input type="number" id="s-dur" value="168" min="12" max="720"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Dosing regimens</div>
+      <div id="sim-dose-rows"></div>
+      <button class="btn btn-sm" style="margin-top:10px" onclick="addSimRegimen()">+ Add regimen block</button>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px">
+      <button class="btn btn-primary" onclick="runSim()">Run simulation</button>
+      <span id="sim-status"></span>
+    </div>
+
+    <div id="sim-results" style="display:none">
+      <div class="metric-grid">
+        <div class="metric"><div class="metric-label">Cmax ss (mg/L)</div><div class="metric-value" id="s-cmax">—</div></div>
+        <div class="metric"><div class="metric-label">Cmin ss (mg/L)</div><div class="metric-value" id="s-cmin">—</div></div>
+        <div class="metric"><div class="metric-label">AUC₀₋₂₄ (mg·h/L)</div><div class="metric-value" id="s-auc">—</div></div>
+        <div class="metric"><div class="metric-label">AUC/MIC (MIC=1)</div><div class="metric-value" id="s-aucmic">—</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">PK/PD target attainment</div>
+        <div class="target-bar">
+          <div class="target-label">AUC/MIC ≥ 400</div>
+          <div class="progress-outer"><div class="progress-inner" id="prog-auc" style="background:#1D9E75;width:0%"></div></div>
+          <span id="prog-auc-lbl" style="font-size:12px;min-width:44px;color:#333"></span>
+        </div>
+        <div class="target-bar" style="margin-top:6px">
+          <div class="target-label">Trough 10–20</div>
+          <div class="progress-outer"><div class="progress-inner" id="prog-trough" style="background:#185FA5;width:0%"></div></div>
+          <span id="prog-trough-lbl" style="font-size:12px;min-width:44px;color:#333"></span>
+        </div>
+      </div>
+      <div class="card" style="margin-top:0">
+        <div class="card-title">Concentration–time profile</div>
+        <canvas id="sim-chart" height="220"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end app-shell -->
+
+<script>
+/* ============================================================
+   Population PK model constants (vancomycin, 2-compartment)
+   ============================================================ */
+const POP   = { TVCL: 4.5, TVVC: 58.4, TVV2: 38.4, Q: 6.5 };
+const OMEGA = [0.0025, 0.0129, 0.0547];          // IIV variances on CL, VC, V2
+const SIGMA_PROP = 0.025, SIGMA_ADD = 0.034;      // proportional + additive residual
+
+let bayesChart = null, simChart = null;
+let lastEstimates = null, lastCGcrcl = null;
+let doseCount = 0, obsCount = 0, simRegCount = 0;
+
+/* ============================================================
+   Tab switching
+   ============================================================ */
+function switchTab(t) {
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(el => el.classList.remove('active'));
+  document.querySelector(`[onclick="switchTab('${t}')"]`).classList.add('active');
+  document.getElementById(`panel-${t}`).classList.add('active');
+}
+
+/* ============================================================
+   Reference time helpers
+   ============================================================ */
+function setRefNow() {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+                  .toISOString().slice(0, 16);
+  document.getElementById('ref-dt').value = local;
+  refreshOffsets();
+}
+
+function getRefMs() {
+  const v = document.getElementById('ref-dt').value;
+  return v ? new Date(v).getTime() : null;
+}
+
+function refreshOffsets() {
+  const ref = getRefMs();
+  const badge = document.getElementById('ref-badge');
+  if (!ref) { badge.textContent = 'Set a reference time'; return; }
+  badge.textContent = 't = 0  →  ' + new Date(ref).toLocaleString();
+  document.querySelectorAll('[id^="d-dt-"]').forEach(el =>
+    updateDoseOffset(el.id.replace('d-dt-', '')));
+  document.querySelectorAll('[id^="o-dt-"]').forEach(el =>
+    updateObsOffset(el.id.replace('o-dt-', '')));
+}
+
+function dtToHours(dtStr) {
+  const ref = getRefMs();
+  if (!ref || !dtStr) return null;
+  return (new Date(dtStr).getTime() - ref) / 3600000;
+}
+
+function updateDoseOffset(id) {
+  const dtEl  = document.getElementById(`d-dt-${id}`);
+  const offEl = document.getElementById(`d-off-${id}`);
+  if (!dtEl || !offEl) return;
+  const h = dtToHours(dtEl.value);
+  offEl.textContent = h !== null ? `t = ${h.toFixed(2)} h` : '';
+}
+
+function updateObsOffset(id) {
+  const dtEl  = document.getElementById(`o-dt-${id}`);
+  const offEl = document.getElementById(`o-off-${id}`);
+  if (!dtEl || !offEl) return;
+  const h = dtToHours(dtEl.value);
+  offEl.textContent = h !== null ? `t = ${h.toFixed(2)} h` : '';
+}
+
+/* ============================================================
+   Default datetime string (ref + offsetHours)
+   ============================================================ */
+function defaultDT(offsetHours = 0) {
+  const ref  = getRefMs();
+  const base = ref ? ref : Date.now();
+  const d    = new Date(base + offsetHours * 3600000);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+           .toISOString().slice(0, 16);
+}
+
+/* ============================================================
+   Dose row builders
+   ============================================================ */
+function addDose(offsetH = 0, amt = 1500, dur = 1.5) {
+  const id = doseCount++;
+  const dt = defaultDT(offsetH);
+  const d  = document.createElement('div');
+  d.className = 'dose-row'; d.id = `dose-row-${id}`;
+  d.innerHTML = `
+    <div class="field" style="gap:2px">
+      <input type="datetime-local" id="d-dt-${id}" value="${dt}"
+             oninput="updateDoseOffset(${id})">
+      <div class="t-offset" id="d-off-${id}"></div>
+    </div>
+    <div class="field">
+      <input type="number" id="d-amt-${id}" value="${amt}" step="50" min="0"
+             placeholder="mg" oninput="updateDoseRate(${id})">
+    </div>
+    <div class="field">
+      <input type="number" id="d-dur-${id}" value="${dur}" step="0.25" min="0.25"
+             placeholder="h" oninput="updateDoseRate(${id})">
+    </div>
+    <div style="font-size:11px;color:#aaa;padding-bottom:6px;align-self:end"
+         id="d-rate-disp-${id}">${(amt / dur).toFixed(0)} mg/h</div>
+    <div style="padding-bottom:6px;align-self:end">
+      <button class="btn btn-sm btn-danger"
+              onclick="document.getElementById('dose-row-${id}').remove()">✕</button>
+    </div>`;
+  document.getElementById('dose-rows').appendChild(d);
+  updateDoseOffset(id);
+}
+
+function updateDoseRate(id) {
+  const amt = parseFloat(document.getElementById(`d-amt-${id}`).value) || 0;
+  const dur = parseFloat(document.getElementById(`d-dur-${id}`).value) || 1;
+  const el  = document.getElementById(`d-rate-disp-${id}`);
+  if (el) el.textContent = dur > 0 ? (amt / dur).toFixed(0) + ' mg/h' : '';
+}
+
+function addDoseBlock() {
+  const ref      = getRefMs();
+  const defStr   = ref
+    ? new Date(ref).toISOString().slice(0, 16).replace('T', ' ')
+    : '2025-01-01 08:00';
+  const firstDT  = prompt('First dose date/time (YYYY-MM-DD HH:MM):', defStr);
+  if (!firstDT) return;
+  const firstMs  = new Date(firstDT.replace(' ', 'T')).getTime();
+  if (isNaN(firstMs)) { alert('Invalid date/time format.'); return; }
+  const n   = parseInt(prompt('Number of doses:', '12') || '0');
+  const amt = parseFloat(prompt('Dose amount (mg):', '1000') || '0');
+  const ii  = parseFloat(prompt('Dosing interval (h):', '12') || '12');
+  const dur = parseFloat(prompt('Infusion duration (h):', '1') || '1');
+  if (!n || !amt) return;
+  for (let i = 0; i < n; i++) {
+    const ms    = firstMs + i * ii * 3600000;
+    const dtStr = new Date(ms - new Date(ms).getTimezoneOffset() * 60000)
+                    .toISOString().slice(0, 16);
+    const id    = doseCount++;
+    const d     = document.createElement('div');
+    d.className = 'dose-row'; d.id = `dose-row-${id}`;
+    d.innerHTML = `
+      <div class="field" style="gap:2px">
+        <input type="datetime-local" id="d-dt-${id}" value="${dtStr}"
+               oninput="updateDoseOffset(${id})">
+        <div class="t-offset" id="d-off-${id}"></div>
+      </div>
+      <div class="field">
+        <input type="number" id="d-amt-${id}" value="${amt}" step="50" min="0"
+               oninput="updateDoseRate(${id})">
+      </div>
+      <div class="field">
+        <input type="number" id="d-dur-${id}" value="${dur}" step="0.25" min="0.25"
+               oninput="updateDoseRate(${id})">
+      </div>
+      <div style="font-size:11px;color:#aaa;padding-bottom:6px;align-self:end"
+           id="d-rate-disp-${id}">${(amt / dur).toFixed(0)} mg/h</div>
+      <div style="padding-bottom:6px;align-self:end">
+        <button class="btn btn-sm btn-danger"
+                onclick="document.getElementById('dose-row-${id}').remove()">✕</button>
+      </div>`;
+    document.getElementById('dose-rows').appendChild(d);
+    updateDoseOffset(id);
+  }
+}
+
+function addObs(offsetH = 7, dv = 9.9) {
+  const id = obsCount++;
+  const dt = defaultDT(offsetH);
+  const d  = document.createElement('div');
+  d.className = 'obs-row'; d.id = `obs-row-${id}`;
+  d.innerHTML = `
+    <div class="field" style="gap:2px">
+      <input type="datetime-local" id="o-dt-${id}" value="${dt}"
+             oninput="updateObsOffset(${id})">
+      <div class="t-offset" id="o-off-${id}"></div>
+    </div>
+    <div class="field">
+      <input type="number" id="o-dv-${id}" value="${dv}" step="0.1" min="0"
+             placeholder="mg/L">
+    </div>
+    <div style="padding-bottom:6px;align-self:end">
+      <button class="btn btn-sm btn-danger"
+              onclick="document.getElementById('obs-row-${id}').remove()">✕</button>
+    </div>`;
+  document.getElementById('obs-rows').appendChild(d);
+  updateObsOffset(id);
+}
+
+function clearAllBayes() {
+  document.getElementById('dose-rows').innerHTML = '';
+  document.getElementById('obs-rows').innerHTML  = '';
+  document.getElementById('bayes-results').style.display = 'none';
+  doseCount = 0; obsCount = 0;
+}
+
+/* ============================================================
+   Collect doses / observations from UI
+   ============================================================ */
+function getDoses() {
+  const rows  = document.getElementById('dose-rows')
+                         .querySelectorAll('[id^="dose-row-"]');
+  const doses = [];
+  const ref   = getRefMs();
+  for (const row of rows) {
+    const id  = row.id.replace('dose-row-', '');
+    const dtStr = document.getElementById(`d-dt-${id}`).value;
+    const amt   = parseFloat(document.getElementById(`d-amt-${id}`).value) || 0;
+    const dur   = parseFloat(document.getElementById(`d-dur-${id}`).value) || 1;
+    const t0    = (ref && dtStr)
+                  ? (new Date(dtStr).getTime() - ref) / 3600000
+                  : 0;
+    doses.push({ t0, amt, rate: amt / dur, dur });
+  }
+  return doses.sort((a, b) => a.t0 - b.t0);
+}
+
+function getObs() {
+  const rows = document.getElementById('obs-rows')
+                        .querySelectorAll('[id^="obs-row-"]');
+  const obs  = [];
+  const ref  = getRefMs();
+  for (const row of rows) {
+    const id    = row.id.replace('obs-row-', '');
+    const dtStr = document.getElementById(`o-dt-${id}`).value;
+    const dv    = parseFloat(document.getElementById(`o-dv-${id}`).value) || 0;
+    const t     = (ref && dtStr)
+                  ? (new Date(dtStr).getTime() - ref) / 3600000
+                  : 0;
+    obs.push({ t, dv });
+  }
+  return obs;
+}
+
+function getCov() {
+  return {
+    bw:   parseFloat(document.getElementById('b-bw').value)   || 70,
+    crcl: parseFloat(document.getElementById('b-crcl').value) || 120,
+    dial: parseFloat(document.getElementById('b-dial').value) || 0
+  };
+}
+
+/* ============================================================
+   2-compartment PK engine (analytical biexponential)
+   Matches mrgsolve / linpk exactly for IV infusions
+   ============================================================ */
+function pkParams(eta, cov) {
+  const CL = POP.TVCL * Math.exp(eta[0])
+               * Math.pow(cov.crcl / 120, 0.8)
+               * Math.pow(0.7, cov.dial);
+  const VC = POP.TVVC * Math.exp(eta[1])
+               * (cov.bw / 70)
+               * Math.pow(0.5, cov.dial);
+  const V2 = POP.TVV2 * Math.exp(eta[2]);
+  return { CL, VC, V2, Q: POP.Q };
+}
+
+function conc2cpt(t, doses, p) {
+  const { CL, VC, V2, Q } = p;
+  const K10 = CL / VC, K12 = Q / VC, K21 = Q / V2;
+  const a1   = K10 + K12 + K21;
+  const disc = Math.sqrt(Math.max(a1 * a1 - 4 * K10 * K21, 0));
+  const alpha = (a1 + disc) / 2;
+  const beta  = (a1 - disc) / 2;
+  const A = (K21 - alpha) / ((beta - alpha) * VC);
+  const B = (K21 - beta)  / ((alpha - beta) * VC);
+  let c = 0;
+  for (const dose of doses) {
+    if (t < dose.t0) continue;
+    const { t0, rate, dur } = dose;
+    const R  = rate;
+    const dt = t - t0;
+    const u  = Math.min(dt, dur);
+    let ca = R * A / alpha * (1 - Math.exp(-alpha * u));
+    let cb = R * B / beta  * (1 - Math.exp(-beta  * u));
+    if (dt > dur) {
+      const tail = dt - dur;
+      ca = (R * A / alpha * (1 - Math.exp(-alpha * dur))) * Math.exp(-alpha * tail);
+      cb = (R * B / beta  * (1 - Math.exp(-beta  * dur))) * Math.exp(-beta  * tail);
+    }
+    c += ca + cb;
+  }
+  return Math.max(c, 0);
+}
+
+/* ============================================================
+   MAP objective function
+   ============================================================ */
+function mapObj(eta, doses, obs, cov) {
+  const p = pkParams(eta, cov);
+  let prior = 0;
+  for (let i = 0; i < 3; i++) prior += eta[i] * eta[i] / OMEGA[i];
+  let lik = 0;
+  for (const o of obs) {
+    const pred = conc2cpt(o.t, doses, p);
+    if (pred <= 0) { lik += 1e6; continue; }
+    const w = SIGMA_PROP * pred * pred + SIGMA_ADD;
+    lik += Math.pow(o.dv - pred, 2) / w + Math.log(w);
+  }
+  return prior + lik;
+}
+
+/* ============================================================
+   Nelder-Mead minimiser
+   ============================================================ */
+function nelderMead(fn, x0) {
+  const maxIter = 2000, tol = 1e-8, n = x0.length;
+  let simplex = [x0.slice()];
+  for (let i = 0; i < n; i++) {
+    const v = x0.slice(); v[i] += 0.05; simplex.push(v);
+  }
+  let fval = simplex.map(fn);
+  for (let iter = 0; iter < maxIter; iter++) {
+    const idx = fval.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
+    simplex = idx.map(([, i]) => simplex[i]);
+    fval    = idx.map(([v]) => v);
+    if (fval[n] - fval[0] < tol) break;
+    const cen = Array(n).fill(0);
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) cen[j] += simplex[i][j] / n;
+    const xr = cen.map((c, j) => c + (c - simplex[n][j]));
+    const fr = fn(xr);
+    if (fr < fval[0]) {
+      const xe = cen.map((c, j) => c + 2 * (xr[j] - c));
+      const fe = fn(xe);
+      if (fe < fr) { simplex[n] = xe; fval[n] = fe; }
+      else          { simplex[n] = xr; fval[n] = fr; }
+    } else if (fr < fval[n - 1]) {
+      simplex[n] = xr; fval[n] = fr;
+    } else {
+      const xc = cen.map((c, j) => c + 0.5 * (simplex[n][j] - c));
+      const fc = fn(xc);
+      if (fc < fval[n]) { simplex[n] = xc; fval[n] = fc; }
+      else {
+        for (let i = 1; i <= n; i++)
+          simplex[i] = simplex[0].map((v, j) => v + 0.5 * (simplex[i][j] - v));
+        fval = simplex.map(fn);
+      }
+    }
+  }
+  return simplex[0];
+}
+
+/* ============================================================
+   Run Bayesian MAP estimation
+   ============================================================ */
+function runBayes() {
+  const doses = getDoses(), obs = getObs(), cov = getCov();
+  const st = document.getElementById('bayes-status');
+  if (!doses.length) { st.className = 'status error'; st.textContent = 'Add at least one dose.'; return; }
+  if (!obs.length)   { st.className = 'status error'; st.textContent = 'Add at least one observed concentration.'; return; }
+  if (!getRefMs())   { st.className = 'status error'; st.textContent = 'Please set a reference date/time (t = 0).'; return; }
+  st.className = 'status info'; st.textContent = 'Optimising…';
+
+  setTimeout(() => {
+    try {
+      const eta = nelderMead(e => mapObj(e, doses, obs, cov), [0, 0, 0]);
+      const p   = pkParams(eta, cov);
+      const K10 = p.CL / p.VC, K12 = POP.Q / p.VC, K21 = POP.Q / p.V2;
+      const a1  = K10 + K12 + K21;
+      const beta = (a1 - Math.sqrt(a1 * a1 - 4 * K10 * K21)) / 2;
+
+      document.getElementById('res-cl').textContent = p.CL.toFixed(2);
+      document.getElementById('res-vc').textContent = p.VC.toFixed(1);
+      document.getElementById('res-v2').textContent = p.V2.toFixed(1);
+      document.getElementById('res-hl').textContent = (Math.log(2) / beta).toFixed(1);
+      lastEstimates = { CL: p.CL, VC: p.VC, V2: p.V2, Q: p.Q };
+
+      const tStart = doses[0].t0;
+      const tMax   = Math.max(...obs.map(o => o.t), ...doses.map(d => d.t0 + d.dur)) + 24;
+      const tArr   = Array.from({ length: 400 }, (_, i) => tStart + i * (tMax - tStart) / 399);
+      const predArr = tArr.map(t => conc2cpt(t, doses, p));
+
+      const tbody = document.getElementById('pred-table');
+      tbody.innerHTML = '';
+      for (const o of obs) {
+        const pr = conc2cpt(o.t, doses, p);
+        const tr = document.createElement('tr');
+        const residColor = Math.abs(o.dv - pr) / o.dv > 0.2 ? '#A32D2D' : '#3B6D11';
+        tr.innerHTML = `<td>${o.t.toFixed(2)}</td><td>${o.dv.toFixed(2)}</td><td>${pr.toFixed(2)}</td>
+                        <td style="color:${residColor}">${(o.dv - pr).toFixed(2)}</td>`;
+        tbody.appendChild(tr);
+      }
+
+      if (bayesChart) bayesChart.destroy();
+      bayesChart = new Chart(
+        document.getElementById('bayes-chart').getContext('2d'), {
+        type: 'line',
+        data: { datasets: [
+          { label: 'Predicted', data: tArr.map((t, i) => ({ x: t, y: predArr[i] })),
+            borderColor: '#185FA5', borderWidth: 2, pointRadius: 0, tension: 0.3 },
+          { label: 'Observed',  data: obs.map(o => ({ x: o.t, y: o.dv })),
+            type: 'scatter', pointBackgroundColor: '#D85A30', pointRadius: 6, showLine: false }
+        ]},
+        options: {
+          scales: {
+            x: { type: 'linear', title: { display: true, text: 'Time (h from t₀)' } },
+            y: { title: { display: true, text: 'Concentration (mg/L)' }, min: 0 }
+          },
+          plugins: { legend: { position: 'top' } },
+          animation: { duration: 400 }
+        }
+      });
+
+      document.getElementById('bayes-results').style.display = 'block';
+      st.className = 'status success'; st.textContent = 'MAP estimation complete.';
+    } catch (e) {
+      st.className = 'status error'; st.textContent = 'Error: ' + e.message;
+    }
+  }, 50);
+}
+
+function sendToSim() {
+  if (!lastEstimates) return;
+  document.getElementById('s-cl').value = lastEstimates.CL.toFixed(3);
+  document.getElementById('s-vc').value = lastEstimates.VC.toFixed(3);
+  document.getElementById('s-v2').value = lastEstimates.V2.toFixed(3);
+  document.getElementById('s-q').value  = lastEstimates.Q.toFixed(3);
+  switchTab('sim');
+}
+
+/* ============================================================
+   Cockcroft-Gault
+   ============================================================ */
+function calcCG() {
+  const age     = parseFloat(document.getElementById('cg-age').value) || 0;
+  const sex     = document.getElementById('cg-sex').value;
+  const abw     = parseFloat(document.getElementById('cg-abw').value) || 0;
+  const ht      = parseFloat(document.getElementById('cg-ht').value)  || 0;
+  const scrRaw  = parseFloat(document.getElementById('cg-scr').value) || 0;
+  const scrUnit = document.getElementById('cg-scr-unit').value;
+  const wtMode  = document.getElementById('cg-wt-mode').value;
+  if (!age || !abw || !ht || !scrRaw) {
+    document.getElementById('cg-result-area').innerHTML = ''; return;
+  }
+  const scr  = scrUnit === 'umol' ? scrRaw / 88.42 : scrRaw;
+  const htIn = ht / 2.54;
+  const ibw  = Math.max(sex === 'male' ? 50 + 2.3*(htIn-60) : 45.5 + 2.3*(htIn-60), 0);
+  const adjbw = ibw + 0.4 * (abw - ibw);
+  let wt, wtLabel, wtNote = '';
+  if (wtMode === 'abw')       { wt = abw;   wtLabel = 'ABW'; }
+  else if (wtMode === 'ibw')  { wt = ibw;   wtLabel = 'IBW'; }
+  else if (wtMode === 'adj')  { wt = adjbw; wtLabel = 'AdjBW'; }
+  else {
+    if      (abw <= ibw)       { wt = abw;   wtLabel = 'ABW';   wtNote = 'Patient at or below IBW — ABW used.'; }
+    else if (abw <= 1.3*ibw)   { wt = abw;   wtLabel = 'ABW';   wtNote = 'ABW within 30% of IBW — ABW used.'; }
+    else                        { wt = adjbw; wtLabel = 'AdjBW'; wtNote = 'Patient obese (ABW > 130% IBW) — adjusted BW used.'; }
+  }
+  const sexFactor = sex === 'female' ? 0.85 : 1.0;
+  const crcl = Math.max(((140 - age) * wt) / (72 * scr) * sexFactor, 0);
+  lastCGcrcl = crcl;
+  const stage = crcl >= 90 ? 'Normal (G1)'
+              : crcl >= 60 ? 'Mild (G2)'
+              : crcl >= 45 ? 'Mild–moderate (G3a)'
+              : crcl >= 30 ? 'Moderate (G3b)'
+              : crcl >= 15 ? 'Severe (G4)'
+              : 'Kidney failure (G5)';
+  const sc = crcl >= 60 ? '#1D9E75' : crcl >= 30 ? '#BA7517' : '#A32D2D';
+  document.getElementById('cg-result-area').innerHTML = `
+    <div class="cg-result-box">
+      <div>
+        <div class="cg-label">Estimated CrCl</div>
+        <div style="display:flex;align-items:baseline;gap:6px">
+          <span class="cg-val">${crcl.toFixed(1)}</span>
+          <span style="font-size:14px;color:#666">mL/min</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <span class="cg-badge" style="background:${sc}22;color:${sc}">${stage}</span>
+        <span style="font-size:12px;color:#555">Weight used: <strong>${wt.toFixed(1)} kg</strong> (${wtLabel})</span>
+        <span style="font-size:12px;color:#555">IBW: ${ibw.toFixed(1)} kg &nbsp;|&nbsp; AdjBW: ${adjbw.toFixed(1)} kg</span>
+        ${sex === 'female' ? '<span style="font-size:11px;color:#aaa">× 0.85 female correction applied</span>' : ''}
+      </div>
+    </div>
+    ${wtNote ? `<div class="cg-warn">${wtNote}</div>` : ''}
+    <p class="cg-formula">
+      = [(140 − ${age}) × ${wt.toFixed(1)}] / (72 × ${scr.toFixed(2)})${sex==='female'?' × 0.85':''} = ${crcl.toFixed(1)} mL/min
+    </p>`;
+}
+
+function sendCGtoBayes() {
+  if (lastCGcrcl === null) { alert('Calculate CrCl first.'); return; }
+  document.getElementById('b-crcl').value = lastCGcrcl.toFixed(1);
+  document.getElementById('b-bw').value   = document.getElementById('cg-abw').value;
+  switchTab('bayes');
+}
+
+/* ============================================================
+   Simulation
+   ============================================================ */
+function addSimRegimen(start=0, n=21, amt=1000, ii=12, dur=1) {
+  const id = simRegCount++;
+  const d  = document.createElement('div');
+  d.className = 'row'; d.id = `sreg-${id}`;
+  d.innerHTML = `
+    <div class="field"><label>Start (h)</label>
+      <input type="number" id="sr-s-${id}" value="${start}" step="0.5"></div>
+    <div class="field"><label># doses</label>
+      <input type="number" id="sr-n-${id}" value="${n}" min="1"></div>
+    <div class="field"><label>Amt (mg)</label>
+      <input type="number" id="sr-amt-${id}" value="${amt}" step="50"></div>
+    <div class="field"><label>Interval (h)</label>
+      <input type="number" id="sr-ii-${id}" value="${ii}" step="0.5"></div>
+    <div class="field"><label>Duration (h)</label>
+      <input type="number" id="sr-dur-${id}" value="${dur}" step="0.25"></div>
+    <div style="padding-bottom:2px;align-self:end">
+      <button class="btn btn-sm btn-danger"
+              onclick="document.getElementById('sreg-${id}').remove()">✕</button>
+    </div>`;
+  document.getElementById('sim-dose-rows').appendChild(d);
+}
+
+function getSimDoses() {
+  const rows  = document.getElementById('sim-dose-rows')
+                          .querySelectorAll('[id^="sreg-"]');
+  const doses = [];
+  for (const row of rows) {
+    const id  = row.id.replace('sreg-', '');
+    const s   = parseFloat(document.getElementById(`sr-s-${id}`).value) || 0;
+    const n   = parseInt(document.getElementById(`sr-n-${id}`).value) || 1;
+    const amt = parseFloat(document.getElementById(`sr-amt-${id}`).value) || 0;
+    const ii  = parseFloat(document.getElementById(`sr-ii-${id}`).value) || 12;
+    const dur = parseFloat(document.getElementById(`sr-dur-${id}`).value) || 1;
+    for (let i = 0; i < n; i++)
+      doses.push({ t0: s + i*ii, amt, rate: amt/dur, dur });
+  }
+  return doses.sort((a, b) => a.t0 - b.t0);
+}
+
+function runSim() {
+  const CL     = parseFloat(document.getElementById('s-cl').value)  || 4.5;
+  const VC     = parseFloat(document.getElementById('s-vc').value)  || 58.4;
+  const V2     = parseFloat(document.getElementById('s-v2').value)  || 38.4;
+  const Q      = parseFloat(document.getElementById('s-q').value)   || 6.5;
+  const simDur = parseFloat(document.getElementById('s-dur').value) || 168;
+  const p      = { CL, VC, V2, Q };
+  const doses  = getSimDoses();
+  const st     = document.getElementById('sim-status');
+  if (!doses.length) { st.className = 'status error'; st.textContent = 'Add at least one regimen.'; return; }
+  st.className = 'status info'; st.textContent = 'Simulating…';
+
+  setTimeout(() => {
+    const nPts = 600;
+    const tArr = Array.from({ length: nPts }, (_, i) => i * simDur / (nPts - 1));
+    const cArr = tArr.map(t => conc2cpt(t, doses, p));
+
+    const lastDose = doses[doses.length - 1];
+    const prevDose = doses.length > 1 ? doses[doses.length - 2] : null;
+    const lastII   = prevDose ? lastDose.t0 - prevDose.t0 : 12;
+    const ssIdxs   = tArr.reduce((a, t, i) => {
+      if (t >= lastDose.t0 && t <= lastDose.t0 + lastII) a.push(i); return a;
+    }, []);
+    const ssCArr = ssIdxs.map(i => cArr[i]);
+    const cmax   = Math.max(...ssCArr);
+    const cmin   = Math.min(...ssCArr.filter(v => v > 0));
+
+    const dt   = tArr[1] - tArr[0];
+    let auc24  = 0;
+    for (let i = 1; i < tArr.length; i++)
+      if (tArr[i] <= 24) auc24 += 0.5 * (cArr[i] + cArr[i-1]) * dt;
+
+    document.getElementById('s-cmax').textContent   = cmax.toFixed(1);
+    document.getElementById('s-cmin').textContent   = cmin.toFixed(1);
+    document.getElementById('s-auc').textContent    = auc24.toFixed(0);
+    document.getElementById('s-aucmic').textContent = auc24.toFixed(0);
+
+    const aucRatio  = Math.min(auc24 / 400 * 100, 100);
+    const troughOk  = cmin >= 10 && cmin <= 20;
+    const troughPct = cmin < 10 ? cmin/10*100 : cmin <= 20 ? 100 : Math.max(0, 100-(cmin-20)/20*100);
+
+    document.getElementById('prog-auc').style.width      = aucRatio + '%';
+    document.getElementById('prog-auc').style.background = aucRatio >= 100 ? '#1D9E75' : '#BA7517';
+    document.getElementById('prog-auc-lbl').textContent  = auc24.toFixed(0);
+    document.getElementById('prog-trough').style.width      = Math.min(troughPct, 100) + '%';
+    document.getElementById('prog-trough').style.background = troughOk ? '#1D9E75' : '#A32D2D';
+    document.getElementById('prog-trough-lbl').textContent  = cmin.toFixed(1);
+
+    if (simChart) simChart.destroy();
+    simChart = new Chart(
+      document.getElementById('sim-chart').getContext('2d'), {
+      type: 'line',
+      data: { datasets: [{
+        label: 'Vancomycin (mg/L)',
+        data: tArr.map((t, i) => ({ x: t, y: cArr[i] })),
+        borderColor: '#185FA5', borderWidth: 2, pointRadius: 0, tension: 0.1,
+        fill: true, backgroundColor: 'rgba(24,95,165,0.07)'
+      }]},
+      options: {
+        scales: {
+          x: { type: 'linear', title: { display: true, text: 'Time (h)' } },
+          y: { title: { display: true, text: 'Concentration (mg/L)' }, min: 0 }
+        },
+        plugins: { legend: { position: 'top' } },
+        animation: { duration: 400 }
+      }
+    });
+
+    document.getElementById('sim-results').style.display = 'block';
+    st.className = 'status success'; st.textContent = 'Simulation complete.';
+  }, 50);
+}
+
+/* ============================================================
+   Initialise defaults
+   ============================================================ */
+setRefNow();
+addDose(0, 1500, 1.5);
+addObs(7, 9.9);
+addSimRegimen(0,  12, 1000, 12, 1);
+addSimRegimen(144, 9,  600, 12, 1);
+calcCG();
+</script>
+</body>
+</html>
